@@ -191,6 +191,7 @@ const CAMPOS_FORM: Record<string, CampoForm[]> = {
       key: 'apellidoMaterno',
       label: 'Apellido materno',
       type: 'text',
+      required: true,
       placeholder: 'Apellido materno',
     },
     {
@@ -200,13 +201,31 @@ const CAMPOS_FORM: Record<string, CampoForm[]> = {
       required: true,
       placeholder: 'Número de CI',
     },
-    { key: 'cargo', label: 'Cargo', type: 'text', placeholder: 'Ej: Cajero, Repartidor...' },
-    { key: 'salario', label: 'Salario (Bs.)', type: 'number', placeholder: '0.00' },
-    { key: 'celular', label: 'Celular', type: 'tel', placeholder: '75000000' },
-    { key: 'email', label: 'Correo electrónico', type: 'email', placeholder: 'correo@ejemplo.com' },
-    { key: 'direccion', label: 'Dirección', type: 'text', placeholder: 'Dirección del empleado' },
-    { key: 'fechaNacimiento', label: 'Fecha de nacimiento', type: 'date' },
-    { key: 'fechaIngreso', label: 'Fecha de ingreso', type: 'date' },
+    {
+      key: 'cargo',
+      label: 'Cargo',
+      type: 'text',
+      required: true,
+      placeholder: 'Ej: Cajero, Repartidor...',
+    },
+    { key: 'salario', label: 'Salario (Bs.)', type: 'number', required: true, placeholder: '0.00' },
+    { key: 'celular', label: 'Celular', type: 'tel', required: true, placeholder: '75000000' },
+    {
+      key: 'email',
+      label: 'Correo electrónico',
+      type: 'email',
+      required: true,
+      placeholder: 'correo@ejemplo.com',
+    },
+    {
+      key: 'direccion',
+      label: 'Dirección',
+      type: 'text',
+      required: true,
+      placeholder: 'Dirección del empleado',
+    },
+    { key: 'fechaNacimiento', label: 'Fecha de nacimiento', type: 'date', required: true },
+    { key: 'fechaIngreso', label: 'Fecha de ingreso', type: 'date', required: true },
   ],
   usuarios: [
     {
@@ -390,23 +409,22 @@ function abrirEditar(r: any) {
 function validarForm(): boolean {
   formErrors.value = {}
 
-  // Validar rol seleccionado
-  const rolSeleccionado = form.value['rol']
-  if (!rolSeleccionado) {
-    formErrors.value['rol'] = 'El rol es obligatorio'
-  }
+  if (props.tipo === 'usuarios') {
+    const rolSeleccionado = form.value['rol']
+    if (!rolSeleccionado) {
+      formErrors.value['rol'] = 'El rol es obligatorio'
+    }
 
-  // Validar que se seleccione el cliente o empleado según el rol
-  if (rolSeleccionado === 'CLIENTE' && !form.value['idCliente']) {
-    formErrors.value['idCliente'] = 'Debes seleccionar un cliente'
-  }
-  if (rolSeleccionado === 'EMPLEADO' && !form.value['idEmpleado']) {
-    formErrors.value['idEmpleado'] = 'Debes seleccionar un empleado'
-  }
+    if (rolSeleccionado === 'CLIENTE' && !form.value['idCliente']) {
+      formErrors.value['idCliente'] = 'Debes seleccionar un cliente'
+    }
+    if (rolSeleccionado === 'EMPLEADO' && !form.value['idEmpleado']) {
+      formErrors.value['idEmpleado'] = 'Debes seleccionar un empleado'
+    }
 
-  // Validar que el email esté presente (se hereda del cliente/empleado)
-  if (!form.value['email']) {
-    formErrors.value['email'] = 'El correo debe estar disponible (selecciona cliente/empleado)'
+    if (!form.value['email']) {
+      formErrors.value['email'] = 'El correo debe estar disponible (selecciona cliente/empleado)'
+    }
   }
 
   // Validar campos requeridos
@@ -416,8 +434,13 @@ function validarForm(): boolean {
     // Verificar visibilidad dinámica
     if (c.visibleSi && !c.visibleSi(form.value['rol'] || '')) continue
 
-    // Skip email, rol, idCliente, idEmpleado, imagenUrl (ya validados o especiales)
-    if (['email', 'rol', 'idCliente', 'idEmpleado', 'imagenUrl'].includes(c.key)) continue
+    // Skip campos especiales, ya validados de forma específica para usuarios.
+    if (
+      ['rol', 'idCliente', 'idEmpleado', 'imagenUrl'].includes(c.key) ||
+      (c.key === 'email' && props.tipo === 'usuarios')
+    ) {
+      continue
+    }
 
     if (c.required && !form.value[c.key]) {
       formErrors.value[c.key] = `${c.label} es obligatorio`
@@ -439,7 +462,7 @@ async function guardar() {
     // En edición, omitir email y rol (son readonly)
     if (modoEdicion.value && ['email', 'rol'].includes(c.key)) continue
 
-    // En creación, omitir rol (ya viene con el payload)
+    // En creación, agregar el rol de usuario explícitamente al payload.
     if (!modoEdicion.value && c.key === 'rol') continue
 
     // Omitir imagenUrl si está vacía
@@ -449,6 +472,13 @@ async function guardar() {
     if (val !== '' && val !== null && val !== undefined) {
       payload[c.key] = c.type === 'number' ? Number(val) : val
     }
+  }
+
+  if (!modoEdicion.value && props.tipo === 'usuarios') {
+    payload['rol'] = form.value['rol']
+  }
+  if (!modoEdicion.value && props.tipo === 'empleados') {
+    payload['activo'] = true
   }
 
   try {
@@ -927,7 +957,11 @@ function quitarImagen() {
                   <label class="field-label">
                     {{ c.label }}
                     <span
-                      v-if="c.required && !(c.soloCrear && modoEdicion) && c.key !== 'email'"
+                      v-if="
+                        c.required &&
+                        !(c.soloCrear && modoEdicion) &&
+                        !(c.key === 'email' && props.tipo === 'usuarios')
+                      "
                       class="req"
                       >*</span
                     >
